@@ -137,7 +137,8 @@ function Overlay.UpdateDisplay()
   elseif state.alertPending then
     local elapsed = state.castTime and (now - state.castTime) or 0
     -- Linger past its predicted end? The watcher's stale-pending cleanup
-    -- only fires 45s after the alert was deferred, so between actual linger
+    -- fires once the longest linger the model allows has passed, and never
+    -- sooner than 45s after the alert was deferred, so between actual linger
     -- expiry and that cleanup the overlay would otherwise show a stale "PENDING."
     local lingerRem = state.estLingerRemaining
     if lingerRem ~= nil and lingerRem ~= math.huge and lingerRem <= 0 then
@@ -157,7 +158,7 @@ function Overlay.UpdateDisplay()
   elseif state.castTime and state.alertScheduledFor and not state.alertFired and not state.alertSuppressed then
     local remaining = math.max(0, state.alertScheduledFor - now)
     lines[1]:SetText(string.format(
-      TXT_LIGHT .. "Our timer:|r " .. TXT_GREEN .. "%.1fs|r", remaining))
+      TXT_LIGHT .. "Status:|r " .. TXT_GREEN .. "%.1fs to the alert|r", remaining))
   elseif state.alertSuppressed and state.lastSuppressReason then
     lines[1]:SetText(string.format(
       TXT_LIGHT .. "Status:|r " .. TXT_ORANGE .. "suppressed (%s)|r",

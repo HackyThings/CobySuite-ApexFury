@@ -89,6 +89,7 @@ local frame
 local function NewState()
   return {
     classToken     = nil,
+    className      = nil,      -- the class's localized name, read for another class only
     specID         = nil,
     isEvoker       = false,
     isDevastation  = false,
@@ -122,6 +123,10 @@ local RealTraits = {
   GetClassToken = function()
     local _, classToken = UnitClass("player")
     return classToken
+  end,
+  -- The class's name in the client's language, for the chat line and detail
+  GetClassName = function()
+    return (UnitClass("player"))
   end,
   -- Returns nil for sub-spec-unlock characters. C_SpecializationInfo is the
   -- current API; the bare GetSpecialization / GetSpecializationInfo globals
@@ -177,31 +182,42 @@ local function CacheKey(specID, configID)
 end
 
 ---------------------------------------------------------------------------
--- Match one trait definition against the targets still missing from the
--- cache entry. A found node ID is never overwritten.
+-- Match one trait definition's spell ID against the targets still missing
+-- from the cache entry. A found node ID is never overwritten. Returns true
+-- on a match.
 ---------------------------------------------------------------------------
-local function MatchDefinition(cache, nodeID, spellID)
-  if not spellID then return end
+local function MatchSpellID(cache, nodeID, spellID)
   if not cache.animosity and spellID == ANIMOSITY_SPELL_ID then
     cache.animosity = nodeID
-    return
+    return true
   end
   if not cache.risingFury and spellID == RISING_FURY_AURA_ID then
     cache.risingFury = nodeID
-    return
+    return true
   end
+  return false
+end
 
-  -- Localized name fallback, for a target the spellID match has not found
-  local nameOk, name = pcall(traits.GetSpellName, spellID)
-  if nameOk and type(name) == "string" then
-    if not cache.animosity and name == ANIMOSITY_NAME_EN then
-      cache.animosity = nodeID
-      Debug.Log("TALENTGATE", "Animosity matched by name (spellID %s): talent ID may have changed",
-        tostring(spellID))
-    elseif not cache.risingFury and name == RISING_FURY_NAME_EN then
-      cache.risingFury = nodeID
-      Debug.Log("TALENTGATE", "Rising Fury matched by name (spellID %s): talent ID may have changed",
-        tostring(spellID))
+---------------------------------------------------------------------------
+-- English name fallback, run after the walk and only for a target the spell
+-- ID pass missed, over the definitions that pass left unmatched (parallel
+-- lists of node and spell IDs, in walk order).
+---------------------------------------------------------------------------
+local function MatchByName(cache, nodeIDs, spellIDs)
+  for i = 1, #spellIDs do
+    if cache.animosity and cache.risingFury then return end
+    local spellID = spellIDs[i]
+    local nameOk, name = pcall(traits.GetSpellName, spellID)
+    if nameOk and type(name) == "string" then
+      if not cache.animosity and name == ANIMOSITY_NAME_EN then
+        cache.animosity = nodeIDs[i]
+        Debug.Log("TALENTGATE", "Animosity matched by name (spellID %s): talent ID may have changed",
+          tostring(spellID))
+      elseif not cache.risingFury and name == RISING_FURY_NAME_EN then
+        cache.risingFury = nodeIDs[i]
+        Debug.Log("TALENTGATE", "Rising Fury matched by name (spellID %s): talent ID may have changed",
+          tostring(spellID))
+      end
     end
   end
 end
@@ -235,6 +251,8 @@ local function ScanForNodes(configID, specID)
 
   -- nil answers per level while talent data loads, for the verbose log
   local nilTrees, nilNodes, nilEntries, nilDefinitions = 0, 0, 0, 0
+  -- definitions no spell ID matched, for the name fallback
+  local unmatchedNodes, unmatchedSpells = {}, {}
 
   for _, treeID in ipairs(configInfo.treeIDs) do
     if cache.animosity and cache.risingFury then break end
@@ -256,14 +274,19 @@ local function ScanForNodes(configID, specID)
               local def = traits.GetDefinitionInfo(entry.definitionID)
               if not def then
                 nilDefinitions = nilDefinitions + 1
-              else
-                MatchDefinition(cache, nodeID, def.spellID)
+              elseif def.spellID and not MatchSpellID(cache, nodeID, def.spellID) then
+                unmatchedNodes[#unmatchedNodes + 1] = nodeID
+                unmatchedSpells[#unmatchedSpells + 1] = def.spellID
               end
             end
           end
         end
       end
     end
+  end
+
+  if not (cache.animosity and cache.risingFury) then
+    MatchByName(cache, unmatchedNodes, unmatchedSpells)
   end
 
   LogVerbose("ScanForNodes (%s): nil answers trees=%d nodes=%d entries=%d definitions=%d",
@@ -295,8 +318,8 @@ local function ComputeReason(s)
       "Talent data still loading. ApexFury checks again when you change talents or zones."
   elseif not s.isEvoker then
     return "wrong_class",
-      string.format("Class is %s: addon is Devastation-Evoker only.",
-        tostring(s.classToken or "Unknown"))
+      string.format("Devastation Evokers only (class: %s).",
+        tostring(s.className or s.classToken or "unknown"))
   elseif not s.isDevastation then
     return "wrong_spec",
       "Wrong spec: switch to Devastation Evoker to enable."
@@ -305,7 +328,7 @@ local function ComputeReason(s)
       "Rising Fury apex talent not specced: no buff to track."
   elseif s.hasAnimosity == false then
     return "no_animosity",
-      string.format("Animosity not specced: Dragonrage can't be extended, so alerts past stack %d can't fire.",
+      string.format("Animosity not specced: Dragonrage can't be extended, so alerts past stack %d can't play.",
         ApexFury.Watcher.StacksWithoutExtension())
   elseif s.hasAnimosity == nil then
     return "ready",
@@ -334,6 +357,7 @@ local function ReadState()
   -- Non-Evoker classes: skip all further evaluation. Talent API isn't
   -- relevant.
   if not s.isEvoker then
+    s.className = traits.GetClassName and traits.GetClassName() or nil
     s.reason, s.detail = ComputeReason(s)
     return s, false
   end
@@ -472,6 +496,17 @@ end
 local TALENT_DATA_KEY  = "Talent data not loaded."
 local TALENT_DATA_BODY = "ApexFury stays off until it loads, and checks again when you change talents or zones."
 
+-- The no-Animosity line: names the alert stack when Dragonrage can't reach it
+local function SayNoAnimosity(key)
+  local threshold = Config.Get(Config.Options.THRESHOLD)
+  local reach = ApexFury.Watcher.StacksWithoutExtension()
+  if threshold and threshold > reach then
+    Bad(key, string.format("an alert at stack %d can't play (Dragonrage reaches %d stacks).", threshold, reach))
+  else
+    Bad(key, string.format("alerts past stack %d can't play.", reach))
+  end
+end
+
 local EmitTransition
 function EmitTransition(prev, next, isInitial)
   -- Initial login emit: speak once for any state but "ready" (the user may
@@ -480,8 +515,8 @@ function EmitTransition(prev, next, isInitial)
   if isInitial then
     if next.reason == "wrong_class" then
       Bad("Inactive:",
-        string.format("class is %s, addon is Devastation Evoker only.",
-          tostring(next.classToken or "Unknown")))
+        string.format("ApexFury is for Devastation Evokers only (class: %s).",
+          tostring(next.className or next.classToken or "unknown")))
     elseif next.reason == "wrong_spec" then
       Bad("Inactive:",
         "wrong spec, switch to Devastation Evoker to enable.")
@@ -489,15 +524,7 @@ function EmitTransition(prev, next, isInitial)
       Bad("Rising Fury not specced:",
         "no buff to track.")
     elseif next.reason == "no_animosity" then
-      local threshold = Config.Get(Config.Options.THRESHOLD)
-      local reach = ApexFury.Watcher.StacksWithoutExtension()
-      if threshold and threshold > reach then
-        Bad("Animosity not specced:",
-          string.format("an alert at stack %d can't fire (Dragonrage reaches %d stacks).", threshold, reach))
-      else
-        Bad("Animosity not specced:",
-          string.format("alerts past stack %d can't fire.", reach))
-      end
+      SayNoAnimosity("Animosity not specced:")
     elseif next.reason == "api_unavailable" then
       Bad(TALENT_DATA_KEY, TALENT_DATA_BODY)
     end
@@ -508,10 +535,18 @@ function EmitTransition(prev, next, isInitial)
   -- Transition emits: only when something user-visible flipped.
   if not prev then return end
 
-  -- Spec change
+  -- Spec change. Back in Devastation the talents are new readings, not
+  -- changes (the other spec's placeholder has rank 0 and no Animosity), so
+  -- they are reported the way a login reports them, plus one line when
+  -- ApexFury is ready, which a login keeps quiet.
   if prev.specID ~= next.specID then
     if next.isDevastation then
-      Good("Devastation detected:", "re-evaluating talents...")
+      if next.reason == "ready" then
+        Good("Devastation:", "ApexFury is on.")
+      else
+        EmitTransition(nil, next, true)
+      end
+      return
     elseif prev.isDevastation then
       Bad("Inactive:", "left Devastation spec.")
     end
@@ -556,17 +591,7 @@ function EmitTransition(prev, next, isInitial)
         Good("Animosity detected.", "Full stack range available.")
       end
     else
-      local key = prev.hasAnimosity == nil and "Animosity not specced" or "Animosity untalented"
-      local threshold = Config.Get(Config.Options.THRESHOLD)
-      local reach = ApexFury.Watcher.StacksWithoutExtension()
-      if threshold and threshold > reach then
-        Bad(key .. ":",
-          string.format("an alert at stack %d will be skipped (Dragonrage reaches %d stacks).",
-            threshold, reach))
-      else
-        Bad(key .. ":",
-          string.format("alerts past stack %d can't fire.", reach))
-      end
+      SayNoAnimosity(prev.hasAnimosity == nil and "Animosity not specced:" or "Animosity untalented:")
     end
   end
 end
@@ -760,7 +785,7 @@ end
 -- global.
 ---------------------------------------------------------------------------
 TalentGate._test = {
-  -- fake: GetClassToken, GetSpecID, GetActiveConfigID, GetConfigInfo,
+  -- fake: GetClassToken, GetClassName (optional), GetSpecID, GetActiveConfigID, GetConfigInfo,
   -- GetTreeNodes, GetNodeInfo, GetEntryInfo, GetDefinitionInfo,
   -- GetSpellName (RealTraits' shape); nil for the client
   SetTraits = function(fake) traits = fake or RealTraits end,

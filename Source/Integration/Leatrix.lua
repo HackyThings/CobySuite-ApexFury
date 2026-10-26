@@ -92,10 +92,10 @@ function Leatrix.GrabSelected()
 end
 
 ---------------------------------------------------------------------------
--- TryHook: idempotent. Looks for _G["LeaSoundsGlobalPanel"]; if absent,
--- polls every 1s for up to 30s to handle PLAYER_LOGIN load-order
--- variability (Leatrix creates the panel inside its own PLAYER_LOGIN
--- handler, which may fire after ours). Once attached, additionally hooks
+-- TryHook: idempotent. Looks for _G["LeaSoundsGlobalPanel"]; if absent and
+-- Leatrix Sounds is installed, polls every 1s for up to 30s to handle
+-- PLAYER_LOGIN load-order variability (Leatrix creates the panel inside its
+-- own PLAYER_LOGIN handler, which may fire after ours). Once attached, additionally hooks
 -- SlashCmdList["Leatrix_Sounds"] as a redundant trigger for panel events.
 ---------------------------------------------------------------------------
 local POLL_INTERVAL = 1
@@ -107,6 +107,11 @@ function Leatrix.TryHook()
 
   local panel = _G["LeaSoundsGlobalPanel"]
   if not panel then
+    -- Not installed: nothing to wait for. An installed one that loads
+    -- later (on demand, or after our PLAYER_LOGIN) is still polled for.
+    if C_AddOns and C_AddOns.DoesAddOnExist and not C_AddOns.DoesAddOnExist("Leatrix_Sounds") then
+      return false
+    end
     Leatrix._pollAttempts = Leatrix._pollAttempts + 1
     if Leatrix._pollAttempts < POLL_MAX_ATTEMPTS then
       C_Timer.After(POLL_INTERVAL, Leatrix.TryHook)

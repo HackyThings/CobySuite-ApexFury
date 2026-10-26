@@ -4,8 +4,7 @@
 -- The suite's standard settings window (CobySuite.UI.CreateSettingsWindow):
 -- a sidebar with Alert, Sound and Advanced, staged edits that Apply writes
 -- through Config.Set, Undo Edits, Defaults and the Guide button (the standard
--- footer). The addon is also listed under Options > AddOns with a button
--- that opens this window (CobySuite.UI.RegisterSettingsCategory).
+-- footer).
 --
 -- Alert: a read-only status card (the talent gate's reading, in words and
 -- tiles), Enable alerts, the stack tiles with a predicted timeline, the
@@ -172,9 +171,11 @@ local function LongestLinger(get)
   return math.min(n(Opt.LINGER_MAX), n(Opt.MAX_STACKS) * n(Opt.LINGER_PER_STACK))
 end
 
--- The most stacks every Dragonrage reaches without an extension
+-- The most stacks every Dragonrage reaches without an extension, in the
+-- staged model
 local function StacksWithoutExtension(win)
-  return ApexFury.Watcher.StacksWithoutExtension(StagedNumber(win, Opt.STACK_INTERVAL))
+  return ApexFury.Watcher.StacksWithoutExtension(StagedNumber(win, Opt.STACK_INTERVAL),
+    StagedNumber(win, Opt.MAX_STACKS))
 end
 
 -------------------------------------------------------------------------------
@@ -1176,20 +1177,3 @@ end
 function Config.GetSettingsWindow()
   return window
 end
-
--------------------------------------------------------------------------------
--- Options > AddOns entry (registered once this addon has finished loading)
--------------------------------------------------------------------------------
-EventUtil.ContinueOnAddOnLoaded("ApexFury", function()
-  UI.RegisterSettingsCategory({
-    name        = "ApexFury",
-    brandColor  = ApexFury.BRAND_COLOR,
-    version     = ApexFury.VERSION,
-    description = {
-      "Plays a sound the moment a Devastation Evoker's Rising Fury reaches your chosen stack (4 by default), timed from Dragonrage and your empowers.",
-      "The settings live in the addon's own settings window.",
-    },
-    slash       = "/af settings",
-    onOpen      = Config.OpenSettings,
-  })
-end)

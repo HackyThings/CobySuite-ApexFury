@@ -4,6 +4,24 @@ All notable changes to ApexFury are documented here. Format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-10-25
+
+### Fixed
+
+- Switching back to Devastation no longer says Rising Fury and Animosity were "detected" when your talents never changed. It now prints one line when ApexFury is ready, or says what is missing (Rising Fury not specced, no Animosity, talents still loading), where before a missing Rising Fury left chat promising a talent check that never reported.
+- A held alert (out of combat, mounted, stunned) with a low alert stack and a long, empower-extended Dragonrage is no longer dropped while Rising Fury may still be up.
+- With custom timing ("Seconds between stacks" below 6), the no-Animosity stack count in chat, the overlay, the addon list tooltip and the settings now stops at your "Most stacks".
+
+### Changed
+
+- **Your other addons** (`/af addons`) now lists Coby's Coinrot, sorted A to Z, with new pictures of each addon.
+- Many smaller look and wording improvements: another class is named in chat and `/af status` by its name, the no-Animosity warning reads the same at login and after a talent change, the overlay's first line is always **Status**, the guide uses the "Log every cast for bug reports" name from the settings, and the sound list's column headers show the game's own sort arrow.
+- Less clutter in the debug log: no message about Leatrix Sounds when it is not installed, and one line per finished empower.
+
+### Removed
+
+- ApexFury no longer has a page under the game's Options > AddOns. Open its settings with `/af` or from the minimap's addon list.
+
 ## [1.0.9] - 2026-10-13
 
 ### Changed
@@ -129,7 +147,8 @@ All notable changes to ApexFury are documented here. Format follows [Keep a Chan
 
 Initial release of ApexFury.
 
-[Unreleased]: https://github.com/HackyThings/CobySuite-ApexFury/compare/v1.0.9...HEAD
+[Unreleased]: https://github.com/HackyThings/CobySuite-ApexFury/compare/v1.0.10...HEAD
+[1.0.10]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.10
 [1.0.9]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.9
 [1.0.8]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.8
 [1.0.7]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.7

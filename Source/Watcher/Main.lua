@@ -51,11 +51,12 @@
 --      the post-Dragonrage Rising Fury linger phase, expiring at
 --        expectedTriggerEnd + min(linger_max, stacks × linger_per_stack)
 --      where stacks is computed by clamping elapsed to expectedTriggerEnd.
---      Only Rising Fury rank 3 has that linger: when the talent gate
---      reports a lower rank, nothing is left once the predicted end has
---      passed (LingerEligible). Unknown talent data keeps the linger.
+--      Only Rising Fury rank 3 or higher has that linger: when the talent
+--      gate reports a lower rank, nothing is left once the predicted end
+--      has passed (LingerEligible). Unknown talent data keeps the linger.
 --      A 0.5s polling ticker catches changes with no dedicated event, and
---      a pending alert still unresolved 45s after it was deferred is
+--      a pending alert still unresolved once the longest linger the model
+--      allows has passed, and at least 45s after it was deferred, is
 --      suppressed as "rf_expired" (ScheduleStalePendingCleanup).
 --   7. A "too short" verdict is provisional while a late empower could
 --      still extend the cycle: when FireAlert finds the predicted duration
@@ -197,12 +198,18 @@ Watcher.ANIMOSITY_DIMINISHING = ANIMOSITY_DIMINISHING
 Watcher.EMPOWER_LATENCY_GRACE = EMPOWER_LATENCY_GRACE
 
 -- The stacks every Dragonrage reaches without an extension (no Animosity):
--- 3 at the default 6s interval. interval: the seconds between stacks, or nil
--- for the saved one. For the chat lines, the overlay and the settings window.
-function Watcher.StacksWithoutExtension(interval)
+-- 3 at the default 6s interval, never more than Most stacks. interval and
+-- maxStacks: the seconds between stacks and Most stacks, or nil for the
+-- saved ones. For the chat lines, the overlay and the settings window.
+function Watcher.StacksWithoutExtension(interval, maxStacks)
   interval = interval or Config.Get(Config.Options.STACK_INTERVAL)
   if type(interval) ~= "number" or interval <= 0 then return 1 end
-  return math.floor((DR_BASE_DURATION - THRESHOLD_BUFFER) / interval) + 1
+  local stacks = math.floor((DR_BASE_DURATION - THRESHOLD_BUFFER) / interval) + 1
+  maxStacks = maxStacks or Config.Get(Config.Options.MAX_STACKS)
+  if type(maxStacks) == "number" and maxStacks >= 1 then
+    stacks = math.min(stacks, math.floor(maxStacks))
+  end
+  return stacks
 end
 
 ---------------------------------------------------------------------------
@@ -402,7 +409,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Does this character get the post-Dragonrage Rising Fury linger? Only
--- rank 3 has it. The talent gate's rank counts only while it reports talent
+-- rank 3 or higher has it. The talent gate's rank counts only while it reports talent
 -- data available and a rank of at least 1 (the watcher is active only then
 -- anyway); with no usable reading the linger model stays on, as it was
 -- before the rank was known.
@@ -545,7 +552,7 @@ function Watcher.FireAlert(reasonContext, settling)
   -- (We never observe the actual drop in combat, since Rising Fury's fields are
   -- secret values during combat, so the Animosity-extended predicted end
   -- is the source of truth. After predicted end, linger ticks down toward
-  -- linger_max, for rank 3 only.)
+  -- linger_max, for rank 3 or higher only.)
   if not PresumablyHasStacks() then
     alertSuppressed = true
     lastSuppressReason = "linger_expired"
@@ -668,31 +675,48 @@ local function CheckActionability()
 end
 
 ---------------------------------------------------------------------------
--- Schedule the 45s stale-pending cleanup. Snapshots castTime so the
--- cleanup only fires for THIS cycle: if the user casts again before
--- 45s elapses, ResetState will have nilled or replaced castTime and
--- we don't want to clobber the new cycle's pending state.
+-- Schedule the stale-pending cleanup. Snapshots castTime so the cleanup
+-- only fires for THIS cycle: if the user casts again first, ResetState
+-- will have nilled or replaced castTime and we don't want to clobber the
+-- new cycle's pending state.
 --
--- Worst-case linger end is castTime + max DR (18s plus at most 20s from
--- empowers, the Animosity series' limit) + LINGER_MAX (default 20s) ≈ 58s
--- after cast. The deferral happens at the alert moment (+18s at the
--- default threshold), so 45s from then covers it.
+-- It waits for the latest moment the alert could still play: the predicted
+-- Dragonrage end, plus the late-empower grace and LINGER_MAX (the longest
+-- linger the model allows), and never less than 45s after the deferral. An
+-- empower counted while the alert waits can push that moment out, so the
+-- cleanup looks again when it runs. A long Dragonrage (up to 18s plus 20s
+-- from empowers, the Animosity series' limit) with a low alert stack can
+-- outlast a fixed 45s from the deferral.
 ---------------------------------------------------------------------------
+local STALE_PENDING_MIN_WAIT = 45   -- seconds after the deferral, at the least
+
+-- The latest moment this cycle's alert could still play
+local function StalePendingDeadline()
+  local lingerMax = Config.Get(Config.Options.LINGER_MAX)
+  if type(lingerMax) ~= "number" or lingerMax < 0 then lingerMax = 0 end
+  return PredictedTriggerEnd() + EMPOWER_LATENCY_GRACE + lingerMax
+end
+
 local function ScheduleStalePendingCleanup()
   local snapshotCastTime = castTime
-  After(45, function()
-    if castTime ~= snapshotCastTime then return end
-    if alertPending and not alertFired and not alertSuppressed then
-      alertPending = false
-      alertSuppressed = true
-      lastSuppressReason = "rf_expired"
-      if castTime then lastSuppressOffset = Now() - castTime end
-      pendingPollTimer = CancelTimer(pendingPollTimer)
-      Debug.Log("WATCHER", "Pending alert cleared: linger expired without recovery (last reason: %s)",
-        tostring(pendingDeferReason or "?"))
-      pendingDeferReason = nil
+  local function Cleanup()
+    if not castTime or castTime ~= snapshotCastTime then return end
+    if not (alertPending and not alertFired and not alertSuppressed) then return end
+    local wait = StalePendingDeadline() - Now()
+    if wait > 0 then
+      After(wait, Cleanup)   -- an empower extended the cycle since
+      return
     end
-  end)
+    alertPending = false
+    alertSuppressed = true
+    lastSuppressReason = "rf_expired"
+    lastSuppressOffset = Now() - castTime
+    pendingPollTimer = CancelTimer(pendingPollTimer)
+    Debug.Log("WATCHER", "Pending alert cleared: linger expired without recovery (last reason: %s)",
+      tostring(pendingDeferReason or "?"))
+    pendingDeferReason = nil
+  end
+  After(math.max(STALE_PENDING_MIN_WAIT, StalePendingDeadline() - Now()), Cleanup)
 end
 
 ---------------------------------------------------------------------------
@@ -899,7 +923,9 @@ function Watcher.CountEmpower(spellID)
       ClearProvisional()
       ResolveAlertMoment("late_empower")
     end
-  elseif Config.Get(Config.Options.VERBOSE) then
+  elseif (not alertFired and not alertSuppressed) or Config.Get(Config.Options.VERBOSE) then
+    -- always on while the cycle is unresolved, so each finished empower
+    -- there gets one line; castTime outlives a resolved cycle
     Debug.Log("WATCHER",
       "Empower id=%d cast %.2fs after predicted DR end: not counted (beyond %.2fs grace)",
       spellID, now - predictedEnd, EMPOWER_LATENCY_GRACE)
@@ -1113,10 +1139,16 @@ local function OnEvent(event, ...)
     -- retract. Always clear the in-flight flag.
     local _, _, empSpellID, complete = ...
     if not EMPOWER_SPELL_IDS[empSpellID] or not castTime then return end
-    Debug.Log("WATCHER",
-      "EMPOWER_STOP fired @ +%.2fs: id=%d (%s) complete=%s",
-      Now() - castTime, empSpellID, EMPOWER_SPELL_IDS[empSpellID],
-      tostring(complete))
+    -- A finished channel gets its line from CountEmpower, so this one is
+    -- always on only for a cancel while the cycle is unresolved (nothing
+    -- else reports it); castTime outlives a resolved cycle
+    if (not complete and not alertFired and not alertSuppressed)
+       or Config.Get(Config.Options.VERBOSE) then
+      Debug.Log("WATCHER",
+        "EMPOWER_STOP fired @ +%.2fs: id=%d (%s) complete=%s",
+        Now() - castTime, empSpellID, EMPOWER_SPELL_IDS[empSpellID],
+        tostring(complete))
+    end
     if inFlightEmpower == empSpellID then
       inFlightEmpower = nil
     end

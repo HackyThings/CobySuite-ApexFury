@@ -72,7 +72,7 @@ After an update, a What's new window lists what changed since the version you la
 
 ## Settings
 
-Open with `/af`, Options > AddOns > ApexFury, or ApexFury in the addon list on the minimap (right-click there shows the overlay). Three pages: Alert, Sound and Advanced. Changes take effect when you press Apply; Undo Edits or closing the window drops them. Defaults asks first and still needs Apply. Drag the bottom-right corner to resize. After a login or `/reload`, open it out of combat the first time.
+Open with `/af` or ApexFury in the addon list on the minimap (right-click there shows the overlay). Three pages: Alert, Sound and Advanced. Changes take effect when you press Apply; Undo Edits or closing the window drops them. Defaults asks first and still needs Apply. Drag the bottom-right corner to resize. After a login or `/reload`, open it out of combat the first time.
 
 **Alert**
 - A status card says whether ApexFury is ready on this character, with tiles for Devastation, Rising Fury and Animosity.

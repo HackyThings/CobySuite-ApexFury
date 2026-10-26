@@ -58,7 +58,7 @@ Guide.SECTIONS = {
         "An empower that registers a moment late still counts: ApexFury waits up to half a second for it.",
         "Out of combat at that moment? With " .. Key("Hold the alert until I'm in combat") .. " on, the sound waits and plays when you're back in combat.",
         "In a vehicle, mounted, stunned or mind-controlled? " .. Key("Hold the alert until I can act") .. " holds the sound until you can.",
-        "After Dragonrage, a held sound plays only with rank 3 or higher and at least " .. Key("Skip a held alert with less than") .. " of Rising Fury left.",
+        "After Dragonrage, a held sound plays only with Rising Fury rank 3 or higher and at least your " .. Key("Skip a held alert with less than") .. " time left.",
       },
     },
     {
@@ -78,7 +78,7 @@ Guide.SECTIONS = {
       body = Paragraphs{
         Key("Alert") .. ": whether ApexFury is ready here, alerts on or off, the stack to alert at with a timeline, the hold rules and the newer-version notice.",
         Key("Sound") .. ": your sound, the channel it plays on and a check that it isn't muted.",
-        Key("Advanced") .. ": the timing numbers (locked until " .. Key("Edit Timing Overrides") .. "), the overlay, the debug log and verbose logging.",
+        Key("Advanced") .. ": the timing numbers (locked until " .. Key("Edit Timing Overrides") .. "), the overlay, the debug log and " .. Key("Log every cast for bug reports") .. ".",
         "Changes wait for " .. Key("Apply") .. ". " .. Key("Undo Edits") .. " or closing the window drops them, and " .. Key("Defaults") .. " fills in every default for you to check.",
         "After logging in, open the settings out of combat the first time.",
       },

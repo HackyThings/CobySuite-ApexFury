@@ -15,6 +15,21 @@ ApexFury.Data = ApexFury.Data or {}
 
 ApexFury.Data.Changelog = {
   {
+    version = "1.0.10",
+    title = "A smoother return to Devastation",
+    date = "2026-10-25",
+    changed = {
+      "Your addons: {/af addons} now lists Coby's Coinrot, A to Z, with new pictures",
+      "Settings: open them with {/af} (no Options > AddOns page)",
+      "Smaller wording improvements, and the game's own sort arrows",
+    },
+    fixed = {
+      "Back to Devastation: one clear line, no false talent notes",
+      "Held alerts: no longer dropped during a long Dragonrage",
+      "Custom timing: stack counts stop at your Most stacks",
+    },
+  },
+  {
     version = "1.0.9",
     title = "Patch 12.1.5",
     date = "2026-10-13",

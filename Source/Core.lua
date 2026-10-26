@@ -65,7 +65,8 @@ ApexFury.Message = Message
 --
 -- CobySuite.Slash.Register owns the aliases, the SlashCmdList entry, the
 -- dispatch, and the generated "help" and "version" commands. The suite's
--- standard commands (settings, guide, changelog, addons, debug, test) come from
+-- standard commands (settings, guide, changelog, addons, debug, reset windows,
+-- test, perf) come from
 -- CobySuite.Slash.StandardCommands; ApexFury has no main window besides
 -- settings, so there is no show and bare /af opens the settings. The
 -- addon's own command bodies live here. The guide and the changelog load
@@ -107,7 +108,7 @@ local function PrintStatus()
     end
   end
   Message("  Alerts: " .. (enabled and TXT_GREEN .. "yes|r" or "|cFFFF4C4Cno|r"))
-  Message("  Log every cast: " .. (Config.Get(Config.Options.VERBOSE) and TXT_GREEN .. "on|r" or TXT_DIM .. "off|r"))
+  Message("  Log every cast for bug reports: " .. (Config.Get(Config.Options.VERBOSE) and TXT_GREEN .. "on|r" or TXT_DIM .. "off|r"))
   Message("  Starts the timer: spell " .. TXT_WHITE .. tostring(spellID) .. "|r (cast event)")
   Message("  Alert at stack: " .. TXT_WHITE .. tostring(threshold) .. "|r")
   Message("  Seconds between stacks: " .. TXT_WHITE .. tostring(interval) .. "s|r")
@@ -297,7 +298,7 @@ startupFrame:SetScript("OnEvent", function(_, event, arg1)
     APEX_FURY_UI_STATE = APEX_FURY_UI_STATE or {}
     if not APEX_FURY_UI_STATE.sawChannelHint then
       APEX_FURY_UI_STATE.sawChannelHint = true
-      Message("Alerts play on the |cFFFFD200Dialog|r audio channel for best isolation in combat. "
+      Message("Alerts play on the |cFFFFD200Dialog|r audio channel: little else plays on it in combat, so the alert stands out. "
         .. "If you can't hear them, raise " .. TXT_WHITE .. "Audio > Dialog Volume|r in WoW settings, "
         .. "or run " .. TXT_WHITE .. "/af channel master|r to switch.")
     end
