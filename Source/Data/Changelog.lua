@@ -15,6 +15,14 @@ ApexFury.Data = ApexFury.Data or {}
 
 ApexFury.Data.Changelog = {
   {
+    version = "1.0.11",
+    title = "Patch 12.1.7",
+    date = "2026-12-31",
+    changed = {
+      "Updated for patch 12.1.7",
+    },
+  },
+  {
     version = "1.0.10",
     title = "A smoother return to Devastation",
     date = "2026-10-25",

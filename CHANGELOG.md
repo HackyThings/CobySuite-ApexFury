@@ -4,6 +4,12 @@ All notable changes to ApexFury are documented here. Format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-31
+
+### Changed
+
+- Updated for World of Warcraft patch 12.1.7.
+
 ## [1.0.10] - 2026-10-25
 
 ### Fixed
@@ -147,7 +153,8 @@ All notable changes to ApexFury are documented here. Format follows [Keep a Chan
 
 Initial release of ApexFury.
 
-[Unreleased]: https://github.com/HackyThings/CobySuite-ApexFury/compare/v1.0.10...HEAD
+[Unreleased]: https://github.com/HackyThings/CobySuite-ApexFury/compare/v1.0.11...HEAD
+[1.0.11]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.11
 [1.0.10]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.10
 [1.0.9]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.9
 [1.0.8]: https://github.com/HackyThings/CobySuite-ApexFury/releases/tag/v1.0.8
